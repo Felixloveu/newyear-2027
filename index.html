@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Happy New Year 2027</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;800&family=Pacifico&family=Mitr:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      overflow: hidden;
+      font-family: 'Noto Sans Thai', sans-serif;
+      color: #fff;
+      background: radial-gradient(circle at 50% 100%, #5b2d91 0%, #1d1545 45%, #090b1d 100%);
+      position: relative;
+      touch-action: none;
+      user-select: none;
+    }
+
+    canvas#fx {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .scene {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.95);
+      transition: opacity 0.75s ease, transform 0.75s ease;
+    }
+    .scene.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+
+    /* ฉาก 1: ปฏิทิน */
+    .title {
+      font-size: 1.65rem;
+      font-weight: 600;
+      text-shadow: 0 2px 16px rgba(255, 255, 255, 0.35);
+      margin-bottom: 18px;
+    }
+    .calendar-stage { position: relative; width: 260px; height: 330px; }
+    .calendar-base {
+      position: relative; width: 100%; height: 100%;
+      border-radius: 18px; background: #fff9ec;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.5); overflow: hidden;
+    }
+    .cal-header { height: 54px; background: linear-gradient(135deg, #ff3358, #e11d48); position: relative; z-index: 5; }
+    .rings { position: absolute; top: -10px; left: 0; right: 0; display: flex; justify-content: space-around; padding: 0 42px; z-index: 6; }
+    .ring { width: 12px; height: 34px; border-radius: 8px; background: linear-gradient(90deg, #a1a1aa, #f4f4f5, #71717a); }
+    .page {
+      position: absolute; top: 54px; left: 0; right: 0; bottom: 0;
+      background: #fff9ec; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 18px; color: #2b2118;
+      transform-origin: top center;
+    }
+    .page .month { font-size: 1.05rem; font-weight: 600; color: #dc2626; margin-bottom: 6px; }
+    .page .day-num { font-size: 5.4rem; font-weight: 800; line-height: 1; color: #2b1d14; margin: 4px 0 10px; }
+    .page .weekday { font-size: 1rem; color: #6b5b4d; }
+    .page .note { font-size: 1.05rem; font-weight: 600; color: #e11d48; margin-top: 4px; }
+    .page-next { z-index: 1; background: linear-gradient(180deg, #fffdf6 0%, #fff1c9 100%); }
+    .page-next .day-num { color: #d97706; }
+    .page-current { z-index: 3; cursor: grab; border-top: 2px dashed rgba(0,0,0,0.14); }
+    .page-current.torn {
+      transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease;
+      transform: translateY(420px) rotate(16deg) scale(0.92);
+      opacity: 0; pointer-events: none;
+    }
+    .hint { margin-top: 18px; font-size: 0.98rem; color: rgba(255,255,255,0.85); animation: pulse 1.8s infinite ease-in-out; }
+
+    /* ฉาก 2: กลิตเตอร์ 2027 */
+    .hny-script {
+      font-family: 'Pacifico', cursive;
+      font-size: clamp(2.6rem, 9vw, 4.4rem);
+      color: #ffe89a;
+      text-shadow: 0 0 12px rgba(255,214,102,0.85), 0 0 28px rgba(255,179,71,0.55);
+      line-height: 1.2;
+    }
+    #yearCanvas { width: min(92vw, 520px); height: auto; display: block; margin: -4px 0 6px; }
+    .thai-wish {
+      font-family: 'Mitr', 'Noto Sans Thai', sans-serif;
+      font-size: clamp(1.35rem, 4.8vw, 2rem);
+      text-shadow: 0 2px 16px rgba(255,255,255,0.45);
+    }
+
+    .btn-row { display: flex; gap: 10px; margin-top: 24px; flex-wrap: wrap; justify-content: center; }
+    .btn {
+      padding: 9px 20px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.38);
+      background: rgba(255,255,255,0.16); color: #fff;
+      font-family: 'Noto Sans Thai', sans-serif; font-size: 0.95rem;
+      cursor: pointer; backdrop-filter: blur(6px);
+    }
+    .btn.primary { background: linear-gradient(135deg, #f59e0b, #ec4899); border: none; font-weight: 600; }
+
+    /* ฉาก 3: กระจกฝ้าเช็ดข้อความ */
+    .mirror-wrap {
+      position: relative;
+      width: min(92vw, 440px);
+      height: min(70vh, 540px);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      background: linear-gradient(180deg, #98a6d4 0%, #c8bfe7 55%, #b39ddb 100%);
+    }
+    .secret-msg {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 28px; text-align: center;
+      color: #ffffff;
+      text-shadow: 0 4px 20px rgba(34, 18, 72, 0.65);
+    }
+    .secret-msg .small { font-size: 1.15rem; opacity: 0.92; margin-bottom: 10px; }
+    .secret-msg .big { font-family: 'Mitr', sans-serif; font-size: clamp(1.8rem, 6.5vw, 2.7rem); font-weight: 600; line-height: 1.25; }
+    .secret-msg .sub { margin-top: 16px; font-size: 1rem; opacity: 0.9; }
+
+    canvas#frostCanvas {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      z-index: 2; cursor: grab;
+    }
+    canvas#frostCanvas:active { cursor: grabbing; }
+
+    .frost-guide {
+      position: absolute; inset: 0;
+      z-index: 3; pointer-events: none;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 10px; color: #2b3154;
+      transition: opacity 0.5s ease;
+    }
+    .frost-guide.hide { opacity: 0; }
+    .frost-guide svg { width: 58px; height: 58px; stroke: #2b3154; fill: none; stroke-width: 2.2; }
+    .frost-guide .label { font-size: 1.15rem; font-weight: 600; text-shadow: 0 1px 10px rgba(255,255,255,0.85); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.65; transform: translateY(0); }
+      50% { opacity: 1; transform: translateY(4px); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fx"></canvas>
+  <audio id="bgm" src="song.mp3" loop preload="auto"></audio>
+
+  <!-- ฉาก 1: ปฏิทิน -->
+  <div class="scene active" id="scene1">
+    <div class="title">มีอะไรอยากให้ดู...</div>
+    <div class="calendar-stage">
+      <div class="rings"><div class="ring"></div><div class="ring"></div></div>
+      <div class="calendar-base">
+        <div class="cal-header"></div>
+        <div class="page page-next">
+          <div class="month">มกราคม 2027</div>
+          <div class="day-num">1</div>
+          <div class="weekday">วันศุกร์</div>
+          <div class="note">Happy New Year 2027</div>
+        </div>
+        <div class="page page-current" id="tearPage">
+          <div class="month">ธันวาคม 2026</div>
+          <div class="day-num">31</div>
+          <div class="weekday">วันพฤหัสบดี</div>
+          <div class="note">วันสุดท้ายของปี</div>
+        </div>
+      </div>
+    </div>
+    <div class="hint">เปิดเสียงด้วยนะ แล้วรูดฉีกปฏิทินลงมาเลย</div>
+  </div>
+
+  <!-- ฉาก 2: กลิตเตอร์ 2027 -->
+  <div class="scene" id="scene2">
+    <div class="hny-script">Happy New Year</div>
+    <canvas id="yearCanvas" width="520" height="190"></canvas>
+    <div class="thai-wish">สุขสันต์วันปีใหม่นะครับพี่</div>
+    <div class="btn-row">
+      <button class="btn primary" id="toScene3Btn">ปัดไปดูต่อ →</button>
+      <button class="btn" id="replayFrom2Btn">เล่นอีกครั้ง</button>
+    </div>
+  </div>
+
+  <!-- ฉาก 3: กระจกฝ้าเช็ดข้อความ -->
+  <div class="scene" id="scene3">
+    <div class="mirror-wrap" id="mirrorWrap">
+      <div class="secret-msg">
+        <div class="small">สวัสดีปีใหม่ครับพี่</div>
+        <div class="big">ขอให้ปีนี้ใจดีกับพี่มากๆ</div>
+        <div class="sub">เหนื่อยน้อยลง มีความสุขมากขึ้น และสมหวังในทุกอย่างที่ตั้งใจไว้เลยครับ</div>
+      </div>
+      <canvas id="frostCanvas"></canvas>
+      <div class="frost-guide" id="frostGuide">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+        </svg>
+        <div class="label">ลองใช้นิ้วเช็ดกระจกดูสิ</div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="wipeAgainBtn">เช็ดใหม่อีกที</button>
+      <button class="btn" id="backStartBtn">กลับหน้าแรก</button>
+    </div>
+  </div>
+
+  <script>
+    // ---------- ดาว + พลุ ----------
+    const canvas = document.getElementById('fx');
+    const ctx = canvas.getContext('2d');
+    let W = canvas.width = window.innerWidth;
+    let H = canvas.height = window.innerHeight;
+    window.addEventListener('resize', () => {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    });
+
+    const stars = Array.from({ length: 90 }, () => ({
+      x: Math.random() * W, y: Math.random() * H,
+      r: Math.random() * 1.8 + 0.4, a: Math.random(),
+      da: (Math.random() * 0.014 + 0.004) * (Math.random() < 0.5 ? 1 : -1)
+    }));
+    const particles = [];
+
+    function spawnBurst(x, y, count = 45) {
+      const colors = ['#fde047', '#fff3b0', '#fb7185', '#38bdf8', '#c084fc', '#ffffff'];
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.3;
+        const speed = Math.random() * 5 + 2;
+        particles.push({
+          x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 1.2,
+          life: 1, decay: Math.random() * 0.014 + 0.009,
+          size: Math.random() * 3.5 + 1.5,
+          color: colors[Math.floor(Math.random() * colors.length)]
+        });
+      }
+    }
+
+    (function animateBg() {
+      ctx.clearRect(0, 0, W, H);
+      for (const s of stars) {
+        s.a += s.da;
+        if (s.a <= 0.15 || s.a >= 1) s.da *= -1;
+        ctx.fillStyle = `rgba(255,255,255,${s.a})`;
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx; p.y += p.vy; p.vy += 0.07; p.life -= p.decay;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.globalAlpha = p.life; ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(animateBg);
+    })();
+
+    // ---------- 2027 กลิตเตอร์ ----------
+    const yCanvas = document.getElementById('yearCanvas');
+    const yCtx = yCanvas.getContext('2d');
+    const yearDots = [];
+    (function buildYearDots() {
+      const off = document.createElement('canvas');
+      off.width = yCanvas.width; off.height = yCanvas.height;
+      const oCtx = off.getContext('2d');
+      oCtx.fillStyle = '#fff';
+      oCtx.font = '900 158px Arial Black, sans-serif';
+      oCtx.textAlign = 'center'; oCtx.textBaseline = 'middle';
+      oCtx.fillText('2027', off.width / 2, off.height / 2 + 6);
+      const img = oCtx.getImageData(0, 0, off.width, off.height).data;
+      const palettes = ['#fffdf0', '#fef08a', '#facc15', '#fde68a', '#eab308'];
+      for (let y = 0; y < off.height; y += 9) {
+        for (let x = 0; x < off.width; x += 9) {
+          if (img[(y * off.width + x) * 4 + 3] > 128) {
+            yearDots.push({
+              x: x + (Math.random() - 0.5) * 3.5,
+              y: y + (Math.random() - 0.5) * 3.5,
+              r: Math.random() * 2.8 + 1.8,
+              color: palettes[Math.floor(Math.random() * palettes.length)],
+              phase: Math.random() * Math.PI * 2,
+              speed: Math.random() * 0.06 + 0.025
+            });
+          }
+        }
+      }
+    })();
+
+    (function drawYearGlitter() {
+      yCtx.clearRect(0, 0, yCanvas.width, yCanvas.height);
+      for (const d of yearDots) {
+        d.phase += d.speed;
+        const glow = 0.55 + Math.sin(d.phase) * 0.45;
+        yCtx.save();
+        yCtx.globalAlpha = glow; yCtx.shadowColor = '#fde047'; yCtx.shadowBlur = 10;
+        yCtx.fillStyle = d.color;
+        yCtx.beginPath(); yCtx.arc(d.x, d.y, d.r * (0.85 + glow * 0.25), 0, Math.PI * 2); yCtx.fill();
+        yCtx.restore();
+      }
+      requestAnimationFrame(drawYearGlitter);
+    })();
+
+    // ---------- เสียง ----------
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+    function playTearSound() {
+      const ac = getAudioCtx();
+      const dur = 0.28, buf = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 1.4);
+      const src = ac.createBufferSource(); src.buffer = buf;
+      const filter = ac.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 1100;
+      const gain = ac.createGain(); gain.gain.setValueAtTime(0.32, ac.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, ac.currentTime + dur);
+      src.connect(filter); filter.connect(gain); gain.connect(ac.destination); src.start();
+    }
+
+    // ---------- เปลี่ยนฉาก ----------
+    const scene1 = document.getElementById('scene1');
+    const scene2 = document.getElementById('scene2');
+    const scene3 = document.getElementById('scene3');
+    let fireworkTimer = null;
+
+    function goScene(num) {
+      [scene1, scene2, scene3].forEach((s, i) => s.classList.toggle('active', i === num - 1));
+      if (num === 3) initFrost();
+    }
+
+    // ---------- ฉาก 1: ปฏิทิน ----------
+    const tearPage = document.getElementById('tearPage');
+    let isDragging = false, startY = 0, deltaY = 0, torn = false;
+
+    function completeTear() {
+      if (torn) return;
+      torn = true;
+      tearPage.style.transform = '';
+      tearPage.classList.add('torn');
+      playTearSound();
+      setTimeout(() => {
+        goScene(2);
+        spawnBurst(W * 0.5, H * 0.35, 65);
+        fireworkTimer = setInterval(() => spawnBurst(W * (0.15 + Math.random() * 0.7), H * (0.15 + Math.random() * 0.45), 36), 1800);
+      }, 650);
+    }
+
+    function onStart(clientY) {
+      if (torn) return;
+      getAudioCtx();
+      const bgm = document.getElementById('bgm');
+      bgm.volume = 0.6;
+      bgm.play().catch(() => {});
+      isDragging = true; startY = clientY; deltaY = 0;
+      tearPage.style.transition = 'none';
+    }
+    function onMove(clientY) {
+      if (!isDragging || torn) return;
+      deltaY = Math.max(0, clientY - startY);
+      tearPage.style.transform = `translateY(${deltaY}px) rotate(${Math.min(18, deltaY * 0.08)}deg)`;
+      if (deltaY > 110) { isDragging = false; completeTear(); }
+    }
+    function onEnd() {
+      if (!isDragging || torn) return;
+      isDragging = false;
+      if (deltaY < 10) completeTear();
+      else { tearPage.style.transition = 'transform 0.3s ease'; tearPage.style.transform = ''; }
+    }
+
+    tearPage.addEventListener('pointerdown', (e) => { tearPage.setPointerCapture(e.pointerId); onStart(e.clientY); });
+    tearPage.addEventListener('pointermove', (e) => onMove(e.clientY));
+    tearPage.addEventListener('pointerup', onEnd);
+    tearPage.addEventListener('pointercancel', onEnd);
+
+    // ---------- ฉาก 3: กระจกฝ้า ----------
+    const mirrorWrap = document.getElementById('mirrorWrap');
+    const frostCanvas = document.getElementById('frostCanvas');
+    const fCtx = frostCanvas.getContext('2d');
+    const frostGuide = document.getElementById('frostGuide');
+    let wiping = false, guideHidden = false;
+
+    function initFrost() {
+      const rect = mirrorWrap.getBoundingClientRect();
+      frostCanvas.width = rect.width;
+      frostCanvas.height = rect.height;
+      fCtx.globalCompositeOperation = 'source-over';
+      const grad = fCtx.createLinearGradient(0, 0, 0, frostCanvas.height);
+      grad.addColorStop(0, 'rgba(218, 224, 244, 0.96)');
+      grad.addColorStop(1, 'rgba(195, 187, 232, 0.96)');
+      fCtx.fillStyle = grad;
+      fCtx.fillRect(0, 0, frostCanvas.width, frostCanvas.height);
+      for (let i = 0; i < 180; i++) {
+        fCtx.fillStyle = `rgba(255,255,255,${Math.random() * 0.35})`;
+        fCtx.beginPath();
+        fCtx.arc(Math.random() * frostCanvas.width, Math.random() * frostCanvas.height, Math.random() * 3 + 1, 0, Math.PI * 2);
+        fCtx.fill();
+      }
+      guideHidden = false;
+      frostGuide.classList.remove('hide');
+    }
+
+    function wipeAt(clientX, clientY) {
+      const rect = frostCanvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      fCtx.globalCompositeOperation = 'destination-out';
+      const rGrad = fCtx.createRadialGradient(x, y, 6, x, y, 42);
+      rGrad.addColorStop(0, 'rgba(0,0,0,1)');
+      rGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      fCtx.fillStyle = rGrad;
+      fCtx.beginPath(); fCtx.arc(x, y, 42, 0, Math.PI * 2); fCtx.fill();
+      if (!guideHidden) { guideHidden = true; frostGuide.classList.add('hide'); }
+    }
+
+    frostCanvas.addEventListener('pointerdown', (e) => { wiping = true; frostCanvas.setPointerCapture(e.pointerId); wipeAt(e.clientX, e.clientY); });
+    frostCanvas.addEventListener('pointermove', (e) => { if (wiping) wipeAt(e.clientX, e.clientY); });
+    frostCanvas.addEventListener('pointerup', () => { wiping = false; });
+    frostCanvas.addEventListener('pointercancel', () => { wiping = false; });
+
+    // ---------- ปุ่มควบคุม ----------
+    document.getElementById('toScene3Btn').addEventListener('click', () => goScene(3));
+    document.getElementById('wipeAgainBtn').addEventListener('click', initFrost);
+
+    function resetAll() {
+      torn = false;
+      if (fireworkTimer) clearInterval(fireworkTimer);
+      tearPage.classList.remove('torn');
+      tearPage.style.transition = '';
+      tearPage.style.transform = '';
+      goScene(1);
+    }
+    document.getElementById('replayFrom2Btn').addEventListener('click', resetAll);
+    document.getElementById('backStartBtn').addEventListener('click', resetAll);
+  </script>
+</body>
+</html>
